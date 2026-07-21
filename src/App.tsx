@@ -281,11 +281,12 @@ export default function App() {
           </button>
         )}
 
-        {anyPending && (
+        {/* Stays visible (disabled) so the primary action is never a surprise. */}
+        {slots.some((s) => s.status !== "confirmed") && (
           <button
             className="btn btn--primary"
             onClick={resolveAll}
-            disabled={anyResolving || !slots.some((s) => s.query.trim())}
+            disabled={anyResolving || !anyPending}
           >
             {anyResolving ? "Verifying…" : "Go"}
           </button>

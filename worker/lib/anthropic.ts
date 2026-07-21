@@ -17,7 +17,7 @@ export function client(env: Env): Anthropic {
 }
 
 /** Web search + web fetch, biased toward Danish retail so prices come back in DKK. */
-export function researchTools(maxSearches: number) {
+export function researchTools(maxSearches: number): Anthropic.Messages.ToolUnion[] {
   return [
     {
       type: "web_search_20260209",
@@ -40,10 +40,10 @@ export function researchTools(maxSearches: number) {
 
 export interface AgentOptions {
   system: string;
-  messages: { role: "user" | "assistant"; content: unknown }[];
+  messages: Anthropic.MessageParam[];
   maxTokens: number;
   effort: Effort;
-  tools?: unknown[];
+  tools?: Anthropic.Messages.ToolUnion[];
   /** Emits status/thinking/text events to the SSE stream, if streaming. */
   emit?: (event: StreamEvent) => void;
   /** Forward assistant prose to the client as it arrives (chat does, compare doesn't). */
@@ -72,7 +72,7 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<string> {
       output_config: { effort: opts.effort },
       tools: opts.tools,
       messages,
-    } as never);
+    });
 
     // index -> partial JSON for streaming server-tool inputs
     const toolInputs = new Map<number, { name: string; buf: string }>();

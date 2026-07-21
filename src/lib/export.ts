@@ -45,8 +45,12 @@ export function toMarkdown(c: Comparison): string {
       const cells = row.values.map((value, i) =>
         escapeCell(row.winner === i ? `**${value}**` : value),
       );
-      out.push(`| **${escapeCell(row.label)}** | ${cells.join(" | ")} |`);
-      if (row.note) out.push(`| | ${escapeCell(`_${row.note}_`)} ${names.slice(1).map(() => "|").join(" ")} |`);
+      // The note rides in the label cell — a note-only row would need one empty
+      // cell per product and renders as a broken row in most markdown viewers.
+      const label = row.note
+        ? `**${escapeCell(row.label)}**<br>_${escapeCell(row.note)}_`
+        : `**${escapeCell(row.label)}**`;
+      out.push(`| ${label} | ${cells.join(" | ")} |`);
     }
     out.push("");
   }
