@@ -10,6 +10,9 @@
     "not_found_handling": "single-page-application"
   },
   "observability": { "enabled": true },
+  // Waiting on searches costs no CPU, but parsing a large Extreme result does.
+  // Billed on actual usage, so a high ceiling just removes a failure mode.
+  "limits": { "cpu_ms": 300000 },
   "d1_databases": [
     {
       "binding": "DB",
