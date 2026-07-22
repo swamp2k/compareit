@@ -9,10 +9,25 @@ function makeSlug(): string {
   return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
 }
 
+/** An Extreme comparison of five products lands near 200 KB; 2 MB is generous
+ *  headroom while still refusing to become anonymous blob storage. */
+const MAX_SHARE_BYTES = 2 * 1024 * 1024;
+
 export async function handleCreateShare(request: Request, env: Env): Promise<Response> {
-  const body = (await request.json()) as { comparison?: Comparison };
+  const raw = await request.text();
+  if (raw.length > MAX_SHARE_BYTES) {
+    return json({ error: "That comparison is too large to share." }, 413);
+  }
+
+  let body: { comparison?: Comparison };
+  try {
+    body = JSON.parse(raw) as typeof body;
+  } catch {
+    return json({ error: "Malformed request." }, 400);
+  }
+
   const comparison = body.comparison;
-  if (!comparison || !Array.isArray(comparison.products)) {
+  if (!comparison || !Array.isArray(comparison.products) || !Array.isArray(comparison.sections)) {
     return json({ error: "Nothing to share." }, 400);
   }
 

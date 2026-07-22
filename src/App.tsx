@@ -206,8 +206,12 @@ export default function App() {
           <p className="working__hint">
             Every fact is being looked up live.{" "}
             {depth === "extreme"
-              ? "Extreme depth goes to component level, so this one takes a few minutes."
-              : "This usually takes under a minute."}
+              ? "Extreme goes to component level — expect five to ten minutes."
+              : depth === "detailed"
+                ? "Aggregating reviews across languages takes a few minutes."
+                : depth === "normal"
+                  ? "This usually takes two to four minutes."
+                  : "This usually takes under a minute."}
           </p>
           <div className="working__lineup">
             {confirmed.map((slot) => (

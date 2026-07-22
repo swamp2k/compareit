@@ -100,7 +100,11 @@ export function resolveUserMessage(input: {
 interface DepthSpec {
   effort: "low" | "medium" | "high" | "xhigh";
   maxTokens: number;
+  /** Hard cap enforced by the tool definition. */
   maxSearches: number;
+  /** Soft target stated in the prompt, so the model paces itself and starts
+   *  writing rather than researching until it hits the hard cap. */
+  searchBudget: number;
   sections: string;
   rows: string;
   reviews: string;
@@ -112,6 +116,7 @@ export const DEPTH_SPEC: Record<Depth, DepthSpec> = {
     effort: "low",
     maxTokens: 16000,
     maxSearches: 6,
+    searchBudget: 4,
     sections: "2–3 sections",
     rows: "4–7 rows per section — only the attributes that actually decide this purchase for a normal buyer",
     reviews: "Do not include a reviews section.",
@@ -121,6 +126,7 @@ export const DEPTH_SPEC: Record<Depth, DepthSpec> = {
     effort: "medium",
     maxTokens: 32000,
     maxSearches: 14,
+    searchBudget: 10,
     sections: "4–6 sections",
     rows: "6–12 rows per section, covering every axis a thorough buyer would check",
     reviews: "Do not include a reviews section.",
@@ -129,7 +135,8 @@ export const DEPTH_SPEC: Record<Depth, DepthSpec> = {
   detailed: {
     effort: "high",
     maxTokens: 48000,
-    maxSearches: 26,
+    maxSearches: 20,
+    searchBudget: 15,
     sections: "6–9 sections",
     rows: "8–15 rows per section",
     reviews:
@@ -138,9 +145,13 @@ export const DEPTH_SPEC: Record<Depth, DepthSpec> = {
       "Where owners' real-world experience contradicts the spec sheet, say so in the row's note.",
   },
   extreme: {
-    effort: "xhigh",
+    // `high`, not `xhigh`: xhigh made the model research exhaustively for over
+    // half an hour before writing anything. Extreme means depth of detail in
+    // the output, not an unbounded research budget.
+    effort: "high",
     maxTokens: 96000,
-    maxSearches: 45,
+    maxSearches: 32,
+    searchBudget: 24,
     sections: "9–14 sections",
     rows: "10–20 rows per section",
     reviews:
@@ -181,9 +192,11 @@ Depth for this run: **${depth}**.
 
 Always include a price section, whatever the depth. Search for current Danish pricing and **prefer pricerunner.dk** as the source; if the product is not listed there, use another credible Danish retailer, and only then an international source with the currency clearly marked. Record the retailer, the source URL and the date you saw it. If a product is discontinued and only available used, say so and give the used market range instead of pretending there is a new price.
 
-## Evidence
+## Evidence, and knowing when to stop
 
 Search the web for everything. Your training data is not current enough for specs, prices or availability. Do not state a spec you have not seen on a real page. Collect the pages you relied on into \`sources\`.
+
+**Budget roughly ${spec.searchBudget} searches, then write.** A manufacturer spec page plus one or two good review or teardown pages per product usually covers it; further searching hits diminishing returns fast. Depth means how much detail you put in the output, not how long you research — someone is waiting on this. If a handful of values are still unverified when your budget is spent, write the comparison and mark those cells "—" rather than searching on. A thorough table delivered now beats a perfect one that never arrives.
 
 ## The summary
 

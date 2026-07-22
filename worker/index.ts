@@ -5,9 +5,10 @@ import { handleChat } from "./routes/chat";
 import { handleCreateShare, handleGetShare } from "./routes/share";
 import { handleImage } from "./routes/image";
 import { errorMessage, json } from "./lib/sse";
+import { RateLimited, enforceLimit, sweepUsage } from "./lib/ratelimit";
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
 
@@ -27,14 +28,18 @@ export default {
       }
 
       if (pathname === "/api/resolve" && request.method === "POST") {
+        await enforceLimit(request, env, "resolve");
         return handleResolve(request, env);
       }
 
       if (pathname === "/api/compare" && request.method === "POST") {
+        await enforceLimit(request, env, "compare");
+        ctx.waitUntil(sweepUsage(env));
         return handleCompare(request, env);
       }
 
       if (pathname === "/api/chat" && request.method === "POST") {
+        await enforceLimit(request, env, "chat");
         return handleChat(request, env);
       }
 
@@ -49,6 +54,15 @@ export default {
 
       return json({ error: "Not found." }, 404);
     } catch (err) {
+      if (err instanceof RateLimited) {
+        return new Response(JSON.stringify({ error: err.message }), {
+          status: 429,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "retry-after": String(err.retryAfterSeconds),
+          },
+        });
+      }
       return json({ error: errorMessage(err) }, 500);
     }
   },

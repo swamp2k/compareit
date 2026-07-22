@@ -25,7 +25,14 @@ export async function streamPost(
 
   if (!response.ok || !response.body) {
     const text = await response.text().catch(() => "");
-    throw new Error(text || `Request failed with HTTP ${response.status}.`);
+    let message = text;
+    try {
+      // Errors come back as JSON; show the message, not the envelope.
+      message = (JSON.parse(text) as { error?: string }).error ?? text;
+    } catch {
+      /* not JSON — use the raw body */
+    }
+    throw new Error(message || `Request failed with HTTP ${response.status}.`);
   }
 
   const reader = response.body.getReader();

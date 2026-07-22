@@ -8,9 +8,8 @@ export function toolActivity(name: string, detail: string): Activity {
     case "search_result":
       return { kind: "tool", text: `↳ ${detail}` };
     case "web_fetch":
-      return { kind: "tool", text: `Reading · ${hostOf(detail)}` };
     case "fetch_result":
-      return { kind: "tool", text: "↳ page read" };
+      return { kind: "tool", text: `Reading · ${hostOf(detail)}` };
     default:
       return { kind: "tool", text: detail ? `${name} · ${detail}` : name };
   }

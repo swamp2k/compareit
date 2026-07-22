@@ -85,12 +85,22 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<string> {
         } else if (block.type === "web_search_tool_result") {
           const content = block.content;
           // A successful search returns a list; an error returns one object.
+          // Result titles say more about what's being researched than the query
+          // does — and unlike the query, they survive the model batching its
+          // searches through a variable inside the filtering sandbox.
           const detail = Array.isArray(content)
-            ? `${content.length} results`
+            ? [
+                `${content.length} results`,
+                ...content
+                  .slice(0, 2)
+                  .map((r) => (r as { title?: string }).title)
+                  .filter(Boolean),
+              ].join(" · ")
             : ((content as { error_code?: string })?.error_code ?? "no results");
           emit?.({ type: "tool", name: "search_result", detail });
         } else if (block.type === "web_fetch_tool_result") {
-          emit?.({ type: "tool", name: "fetch_result", detail: "page read" });
+          const url = (block.content as { url?: string })?.url;
+          emit?.({ type: "tool", name: "fetch_result", detail: url ?? "page read" });
         }
       } else if (event.type === "content_block_delta") {
         const delta = event.delta as {
