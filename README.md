@@ -22,12 +22,18 @@ pick. Only then does it compare.
 3. **Compare** — pick a depth, and the rows of the table are generated on the fly
    for that category:
 
-   | Depth | What you get |
-   |---|---|
-   | Fast | Everyday overview — the handful of attributes that actually decide it |
-   | Normal | The full practical comparison, every relevant axis |
-   | Detailed | …plus aggregated reviews, searched in any language, presented in English |
-   | Extreme | …plus the internals: VRM topology, drum and motor design, suspension damping, engine specs |
+   | Depth | What you get | Typical run |
+   |---|---|---|
+   | Fast | Everyday overview — the handful of attributes that actually decide it | under a minute |
+   | Normal | The full practical comparison, every relevant axis | 2–4 min |
+   | Detailed | …plus aggregated reviews, searched in any language, presented in English | ~5 min |
+   | Extreme | …plus the internals: VRM topology, drum and motor design, suspension damping, engine specs | 5–10 min |
+
+   Each depth carries both a hard search cap and a softer target stated in the
+   prompt. Without the soft target the model spends whatever ceiling it is
+   given — an early Extreme run went 35 tool calls deep over half an hour and
+   had written 503 characters. Depth belongs in the output, not in the research
+   phase.
 
    Price is always included, preferring pricerunner.dk, in DKK, with the source
    URL and the date it was seen.
@@ -39,11 +45,45 @@ pick. Only then does it compare.
 
 - **Frontend** — React 19 + Vite, no UI framework, no external fonts or CDNs
 - **API** — a single Cloudflare Worker (`worker/`) serving `/api/*` and the SPA
-- **Model** — Claude Opus 4.8 with server-side web search and web fetch, so every
-  spec, price and review comes from a page that exists rather than from memory
+- **Models** — pluggable. Claude and DeepSeek today, both through the Anthropic
+  Messages API shape (DeepSeek exposes an Anthropic-compatible endpoint), so one
+  adapter serves both
+- **Research** — `research-service/`, self-hosted, described below
 - **D1** — shared comparisons (22-char unguessable slug, no password)
 - **R2** — cached product images; retailer CDNs block hotlinking, and a broken
   photo on the verification screen defeats the whole point
+
+### Search and scraping run on your own hardware
+
+The Worker doesn't search the web — it calls a container you run at home. Two
+reasons, and the second one is why it isn't optional:
+
+1. Hosted search APIs bill per query. Anthropic's built-in search is ~$10 per
+   1,000; an Extreme run issues about 20 of them.
+2. **The pages this app needs block datacenter IPs.** From a Worker,
+   `sonos.com` returns 403, `bosch-home.com` 401, `elgiganten.dk` 429, and
+   PriceRunner is unreachable. From a home connection they return 200. No
+   amount of money fixes that; a residential IP does.
+
+`research-service/` is SearXNG plus a small Playwright-backed fetcher behind one
+API, reached over a Cloudflare Tunnel. See its README.
+
+### Models are tiered per task
+
+Identification and chat are search-and-structure work; the comparison write-up
+is where judgement shows. An earlier build used Opus 4.8 for all three and cost
+roughly five times what the current tiering does, for no visible gain outside
+Extreme.
+
+| Task | Claude | DeepSeek |
+|---|---|---|
+| Verify product | Haiku 4.5 | v4-flash |
+| Compare (fast/normal/detailed) | Sonnet 5 | v4-flash / v4-pro |
+| Compare (extreme) | Opus 4.8 | v4-pro |
+| Chat | Haiku 4.5 | v4-flash |
+
+Every run reports its own token usage and estimated cost, shown on the finished
+comparison and in the activity log.
 
 ## Setup
 
@@ -80,11 +120,17 @@ npm run preview
 npm run deploy
 ```
 
-## Cost
+## Cost and abuse
 
 Every comparison is live research, so it costs real tokens: roughly a few cents
 at Fast depth up to a few tens of cents at Extreme, where the model may run
 dozens of searches and read component-level documentation.
+
+Because the deployed site is public and unauthenticated, the three endpoints that
+spend credits are capped per IP per hour (see `worker/lib/ratelimit.ts`) —
+40 resolves, 15 comparisons, 60 chat turns — returning `429` with `Retry-After`.
+Crude, but it bounds what a stranger who finds the URL can spend. If you put this
+somewhere findable, put Cloudflare Access or Turnstile in front of it as well.
 
 ## Routes
 

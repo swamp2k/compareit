@@ -1,7 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Candidate, Comparison, Depth, StreamEvent } from "../shared/types";
+import type {
+  Candidate,
+  Comparison,
+  Depth,
+  ProviderId,
+  ProviderOption,
+  StreamEvent,
+} from "../shared/types";
 import { DEPTHS } from "../shared/types";
-import { loadShared, resolveProduct, runComparison, unwrapError } from "./lib/api";
+import {
+  loadProviders,
+  loadShared,
+  resolveProduct,
+  runComparison,
+  unwrapError,
+} from "./lib/api";
 import { ActivityLog, type Activity } from "./components/ActivityLog";
 import { toolActivity } from "./lib/activity";
 import { ProductSlot, type Slot } from "./components/ProductSlot";
@@ -30,12 +43,26 @@ export default function App() {
 
   const [slots, setSlots] = useState<Slot[]>([emptySlot(), emptySlot()]);
   const [depth, setDepth] = useState<Depth>("normal");
+  const [providers, setProviders] = useState<ProviderOption[]>([]);
+  const [provider, setProvider] = useState<ProviderId>("anthropic");
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [comparing, setComparing] = useState(false);
   const [compareLog, setCompareLog] = useState<Activity[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loadingShared, setLoadingShared] = useState(Boolean(sharedSlug));
   const abortRef = useRef<AbortController | null>(null);
+
+  /* ---------------------------------------------------------- provider list */
+
+  useEffect(() => {
+    if (sharedSlug) return;
+    void loadProviders().then((options) => {
+      setProviders(options);
+      // Default to the first provider that actually has a key configured.
+      const usable = options.find((option) => option.available);
+      if (usable) setProvider(usable.id);
+    });
+  }, [sharedSlug]);
 
   /* ------------------------------------------------- shared comparison link */
 
@@ -71,7 +98,7 @@ export default function App() {
       patchSlot(key, { status: "resolving", activity: [], error: null, result: null, chosen: null });
 
       try {
-        await resolveProduct(slot.query, (event) => {
+        await resolveProduct(slot.query, provider, (event) => {
           if (event.type === "status") pushActivity(key, { kind: "status", text: event.message });
           else if (event.type === "tool") pushActivity(key, toolActivity(event.name, event.detail));
           else if (event.type === "resolved") {
@@ -97,7 +124,7 @@ export default function App() {
         ),
       );
     },
-    [slots, patchSlot, pushActivity],
+    [slots, provider, patchSlot, pushActivity],
   );
 
   const resolveAll = useCallback(() => {
@@ -132,10 +159,16 @@ export default function App() {
       await runComparison(
         products,
         depth,
+        provider,
         (event: StreamEvent) => {
           if (event.type === "status") push({ kind: "status", text: event.message });
           else if (event.type === "tool") push(toolActivity(event.name, event.detail));
           else if (event.type === "thinking") push({ kind: "thinking", text: event.text });
+          else if (event.type === "usage")
+            push({
+              kind: "status",
+              text: `Done — ${event.usage.searches} searches, ${event.usage.pageFetches} pages read, ~$${event.usage.costUsd.toFixed(3)}`,
+            });
           else if (event.type === "comparison") setComparison(event.comparison);
           else if (event.type === "error") setError(event.message);
         },
@@ -147,7 +180,7 @@ export default function App() {
       setComparing(false);
       abortRef.current = null;
     }
-  }, [confirmed, depth]);
+  }, [confirmed, depth, provider]);
 
   function cancel() {
     abortRef.current?.abort();
@@ -307,6 +340,24 @@ export default function App() {
             </select>
             <p className="launch__blurb">{DEPTHS.find((d) => d.id === depth)?.blurb}</p>
           </div>
+
+          {providers.length > 1 && (
+            <div className="launch__depth">
+              <label htmlFor="provider">Which AI?</label>
+              <select
+                id="provider"
+                value={provider}
+                onChange={(e) => setProvider(e.target.value as ProviderId)}
+              >
+                {providers.map((option) => (
+                  <option key={option.id} value={option.id} disabled={!option.available}>
+                    {option.label}
+                    {option.available ? "" : ` — ${option.reason}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <button className="btn btn--primary btn--large" onClick={startComparison} disabled={!canCompare}>
             Compare {confirmed.length} products
           </button>

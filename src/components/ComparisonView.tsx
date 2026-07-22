@@ -272,6 +272,20 @@ function Toolbar({ comparison, readOnly }: { comparison: Comparison; readOnly?: 
         <span className="toolbar__time">
           {new Date(comparison.generatedAt).toLocaleString()}
         </span>
+        {comparison.usage && (
+          <span
+            className="pill pill--cost"
+            title={
+              `${comparison.usage.model}\n` +
+              `${comparison.usage.inputTokens.toLocaleString()} in · ` +
+              `${comparison.usage.outputTokens.toLocaleString()} out · ` +
+              `${comparison.usage.cachedInputTokens.toLocaleString()} cached\n` +
+              `${comparison.usage.searches} searches · ${comparison.usage.pageFetches} pages read`
+            }
+          >
+            ~${comparison.usage.costUsd.toFixed(3)}
+          </span>
+        )}
       </div>
 
       <div className="toolbar__actions">

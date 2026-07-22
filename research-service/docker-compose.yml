@@ -1,0 +1,51 @@
+# compareit research stack for Unraid.
+#
+#   1. cp .env.example .env  and fill in the three values
+#   2. docker compose up -d --build
+#   3. curl -H "Authorization: Bearer $RESEARCH_TOKEN" http://localhost:8080/health
+#
+# Nothing here is published to the internet: cloudflared makes an outbound-only
+# tunnel, so no port forwarding and no inbound firewall rules.
+
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: compareit-searxng
+    restart: unless-stopped
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    environment:
+      # Bound to localhost only; the fetcher reaches it over the compose network.
+      - SEARXNG_BASE_URL=http://localhost:8080/
+      - SEARXNG_SECRET=${SEARXNG_SECRET}
+    networks: [research]
+    # Uncomment to inspect the SearXNG web UI from your LAN.
+    # ports: ["8081:8080"]
+
+  fetcher:
+    build: .
+    container_name: compareit-fetcher
+    restart: unless-stopped
+    depends_on: [searxng]
+    environment:
+      - PORT=8080
+      - SEARXNG_URL=http://searxng:8080
+      - RESEARCH_TOKEN=${RESEARCH_TOKEN}
+    networks: [research]
+    # Chromium needs more than Docker's default 64MB of shared memory.
+    shm_size: 1gb
+    # Expose on the LAN if you want to test without the tunnel.
+    ports:
+      - "8080:8080"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: compareit-cloudflared
+    restart: unless-stopped
+    depends_on: [fetcher]
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARED_TOKEN}
+    networks: [research]
+
+networks:
+  research:
+    driver: bridge

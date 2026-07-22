@@ -4,6 +4,8 @@ dist/
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
+.env
+research-service/.env
 *.log
 .DS_Store
 .vscode/

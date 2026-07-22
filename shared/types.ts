@@ -2,6 +2,29 @@
 
 export type Depth = "fast" | "normal" | "detailed" | "extreme";
 
+export type ProviderId = "anthropic" | "deepseek";
+
+export interface ProviderOption {
+  id: ProviderId;
+  label: string;
+  /** False when no API key is configured for it, or the admin has not granted
+   *  this user access to it. */
+  available: boolean;
+  reason?: string;
+}
+
+/** Token and money spent producing one result. */
+export interface RunUsage {
+  provider: ProviderId;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens: number;
+  searches: number;
+  pageFetches: number;
+  costUsd: number;
+}
+
 export const DEPTHS: { id: Depth; label: string; blurb: string }[] = [
   { id: "fast", label: "Fast", blurb: "Everyday quick overview — the handful of things that actually decide it." },
   { id: "normal", label: "Normal", blurb: "The full practical comparison with real detail on every relevant axis." },
@@ -103,6 +126,7 @@ export interface Comparison {
   verdict: Verdict;
   sources: { title: string; url: string }[];
   generatedAt: string;
+  usage?: RunUsage;
 }
 
 export interface ChatMessage {
@@ -117,6 +141,7 @@ export type StreamEvent =
   | { type: "thinking"; text: string }
   | { type: "text"; text: string }
   | { type: "progress"; chars: number }
+  | { type: "usage"; usage: RunUsage }
   | { type: "resolved"; result: ResolveResult }
   | { type: "comparison"; comparison: Comparison }
   | { type: "done" }

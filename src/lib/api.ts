@@ -3,6 +3,8 @@ import type {
   ChatMessage,
   Comparison,
   Depth,
+  ProviderId,
+  ProviderOption,
   StreamEvent,
 } from "../../shared/types";
 
@@ -62,19 +64,21 @@ export async function streamPost(
 
 export function resolveProduct(
   query: string,
+  provider: ProviderId,
   onEvent: (event: StreamEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  return streamPost("/api/resolve", { query }, onEvent, signal);
+  return streamPost("/api/resolve", { query, provider }, onEvent, signal);
 }
 
 export function runComparison(
   products: Candidate[],
   depth: Depth,
+  provider: ProviderId,
   onEvent: (event: StreamEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  return streamPost("/api/compare", { products, depth }, onEvent, signal);
+  return streamPost("/api/compare", { products, depth, provider }, onEvent, signal);
 }
 
 export function sendChat(
@@ -84,6 +88,16 @@ export function sendChat(
   signal?: AbortSignal,
 ): Promise<void> {
   return streamPost("/api/chat", { comparison, messages }, onEvent, signal);
+}
+
+export async function loadProviders(): Promise<ProviderOption[]> {
+  try {
+    const response = await fetch("/api/providers");
+    const data = (await response.json()) as { providers?: ProviderOption[] };
+    return data.providers ?? [];
+  } catch {
+    return [];
+  }
 }
 
 export async function createShareLink(comparison: Comparison): Promise<string> {

@@ -1,6 +1,8 @@
 import type { Env } from "../env";
 import type { ChatMessage, Comparison } from "../../shared/types";
-import { runAgent, researchTools } from "../lib/anthropic";
+import { runAgent } from "../lib/agent";
+import { providerFor } from "../providers/registry";
+import { resolveKey } from "../lib/keys";
 import { chatSystem } from "../prompts";
 import { sseResponse } from "../lib/sse";
 
@@ -9,6 +11,7 @@ export function handleChat(request: Request, env: Env): Response {
     const body = (await request.json()) as {
       comparison?: Comparison;
       messages?: ChatMessage[];
+      provider?: string;
     };
     const comparison = body.comparison;
     const messages = body.messages ?? [];
@@ -16,16 +19,41 @@ export function handleChat(request: Request, env: Env): Response {
     if (!comparison) throw new Error("No comparison to chat about yet.");
     if (messages.length === 0) throw new Error("Ask a question first.");
 
+    const provider = providerFor(body.provider ?? comparison.usage?.provider);
+    const apiKey = await resolveKey(env, provider);
+
     await runAgent(env, {
+      provider,
+      model: provider.models.chat,
+      apiKey,
       // The comparison sits in the cached system prefix, so a long chat only
-      // pays for it once.
+      // pays full price for it once.
       system: chatSystem(JSON.stringify(comparison)),
-      messages: messages.map((m) => ({ role: m.role, content: m.content })),
+      userMessage: renderHistory(messages),
       maxTokens: 8000,
       effort: "medium",
-      tools: researchTools(5),
+      maxSearches: 4,
       emit,
       streamText: true,
     });
   });
+}
+
+/**
+ * Flattens the chat history into one user turn.
+ *
+ * The agent loop owns the message array (it appends assistant turns and tool
+ * results as it researches), so prior turns are passed as transcript text
+ * rather than as separate messages.
+ */
+function renderHistory(messages: ChatMessage[]): string {
+  if (messages.length === 1) return messages[0].content;
+
+  const past = messages
+    .slice(0, -1)
+    .map((m) => `${m.role === "user" ? "User" : "You"}: ${m.content}`)
+    .join("\n\n");
+  const latest = messages[messages.length - 1].content;
+
+  return `Earlier in this conversation:\n\n${past}\n\n---\n\nUser: ${latest}`;
 }

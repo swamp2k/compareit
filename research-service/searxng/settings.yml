@@ -1,0 +1,44 @@
+# SearXNG configuration for compareit.
+#
+# The one line that matters is `json` under search.formats — SearXNG ships
+# HTML-only, and without it every API call comes back 403 with no useful
+# explanation. It is the mistake everyone makes exactly once.
+
+use_default_settings: true
+
+server:
+  secret_key: "${SEARXNG_SECRET}"
+  # The limiter exists to stop strangers hammering a public instance. This one
+  # is reachable only from the compose network, and the limiter would throttle
+  # our own research loop.
+  limiter: false
+  image_proxy: false
+
+search:
+  formats:
+    - html
+    - json
+  safe_search: 0
+  # Danish retail results matter here, but specs and reviews are mostly in
+  # English — so don't pin a single language.
+  default_lang: ""
+  autocomplete: ""
+
+engines:
+  # Engines that reliably answer automated queries. Google is deliberately left
+  # at its default: it works from a residential IP but will start returning
+  # CAPTCHAs if hammered, so it should not be the only source.
+  - name: bing
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: wikipedia
+    disabled: false
+
+outgoing:
+  request_timeout: 10.0
+  max_request_timeout: 15.0
+  pool_connections: 100
+  pool_maxsize: 20

@@ -422,6 +422,7 @@ span.confirmed__img { font-size: 1rem; }
   color: var(--text-dim);
 }
 .pill--depth { text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); border-color: var(--accent); }
+.pill--cost { font-variant-numeric: tabular-nums; cursor: help; }
 
 .notice {
   padding: 0.75rem 1rem;

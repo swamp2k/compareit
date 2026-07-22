@@ -29,6 +29,7 @@ Conversely: do NOT invent variants that do not exist, and do NOT list mere colou
 ## Evidence requirements
 
 - Search before answering. Do not identify a product from memory alone — model lineups change and your training data may be stale.
+- \`web_search\` returns titles, URLs and short snippets only. Snippets are enough to establish that a variant exists; when you need to confirm which variants a range actually contains, use \`fetch_page\` on the manufacturer's range page and read it.
 - Be economical: 3–5 searches is normally enough. You are pinning down *which products this could be*, not researching them in depth — full specs get gathered later, by a different step. Two identifying facts per candidate is plenty; stop there.
 
 Economy applies to how much you research each candidate. It never applies to how many candidates you return. **If the input does not name a specific model code, trim, capacity or model year, you must return several candidates** — one candidate is the correct answer only when the input already identifies exactly one product. "Bosch Serie 8 washing machine" names a range, not a product, and must come back as several. Surfacing the ambiguity to the user is the job; resolving it yourself is the failure.
@@ -195,6 +196,8 @@ Always include a price section, whatever the depth. Search for current Danish pr
 ## Evidence, and knowing when to stop
 
 Search the web for everything. Your training data is not current enough for specs, prices or availability. Do not state a spec you have not seen on a real page. Collect the pages you relied on into \`sources\`.
+
+\`web_search\` gives you titles, URLs and snippets — enough to find the right page, almost never enough to fill a row. Use \`fetch_page\` to actually read spec sheets, price listings and reviews. A comparison built only from snippets will be vague and partly wrong.
 
 **Budget roughly ${spec.searchBudget} searches, then write.** A manufacturer spec page plus one or two good review or teardown pages per product usually covers it; further searching hits diminishing returns fast. Depth means how much detail you put in the output, not how long you research — someone is waiting on this. If a handful of values are still unverified when your budget is spent, write the comparison and mark those cells "—" rather than searching on. A thorough table delivered now beats a perfect one that never arrives.
 

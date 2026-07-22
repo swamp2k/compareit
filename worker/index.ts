@@ -6,6 +6,7 @@ import { handleCreateShare, handleGetShare } from "./routes/share";
 import { handleImage } from "./routes/image";
 import { errorMessage, json } from "./lib/sse";
 import { RateLimited, enforceLimit, sweepUsage } from "./lib/ratelimit";
+import { providerOptions } from "./lib/keys";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -20,7 +21,15 @@ export default {
 
     try {
       if (pathname === "/api/health") {
-        return json({ ok: true, hasApiKey: Boolean(env.ANTHROPIC_API_KEY) });
+        return json({
+          ok: true,
+          providers: providerOptions(env),
+          researchConfigured: Boolean(env.RESEARCH_URL),
+        });
+      }
+
+      if (pathname === "/api/providers") {
+        return json({ providers: providerOptions(env) });
       }
 
       if (pathname === "/api/img" && request.method === "GET") {

@@ -1,15 +1,21 @@
 import type { Env } from "../env";
 import type { Candidate, Comparison, Depth } from "../../shared/types";
-import { runAgent, researchTools } from "../lib/anthropic";
+import { runAgent } from "../lib/agent";
 import { extractJson } from "../lib/extract";
+import { providerFor } from "../providers/registry";
+import { resolveKey } from "../lib/keys";
 import { DEPTH_SPEC, compareSystem, compareUserMessage } from "../prompts";
 import { sseResponse } from "../lib/sse";
 
-type RawComparison = Omit<Comparison, "depth" | "products" | "generatedAt">;
+type RawComparison = Omit<Comparison, "depth" | "products" | "generatedAt" | "usage">;
 
 export function handleCompare(request: Request, env: Env): Response {
   return sseResponse(async (emit) => {
-    const body = (await request.json()) as { products?: Candidate[]; depth?: Depth };
+    const body = (await request.json()) as {
+      products?: Candidate[];
+      depth?: Depth;
+      provider?: string;
+    };
     const products = body.products ?? [];
     const depth: Depth = body.depth ?? "normal";
 
@@ -18,18 +24,24 @@ export function handleCompare(request: Request, env: Env): Response {
     if (!(depth in DEPTH_SPEC)) throw new Error(`Unknown comparison depth "${depth}".`);
 
     const spec = DEPTH_SPEC[depth];
+    const provider = providerFor(body.provider);
+    const apiKey = await resolveKey(env, provider);
+    const model = provider.models.compare[depth];
 
     emit({
       type: "status",
-      message: `Researching ${products.length} products at ${depth} depth…`,
+      message: `Researching ${products.length} products at ${depth} depth with ${provider.label}…`,
     });
 
-    const text = await runAgent(env, {
+    const { text, usage } = await runAgent(env, {
+      provider,
+      model,
+      apiKey,
       system: compareSystem(depth, products.length),
-      messages: [{ role: "user", content: compareUserMessage(products, depth) }],
+      userMessage: compareUserMessage(products, depth),
       maxTokens: spec.maxTokens,
       effort: spec.effort,
-      tools: researchTools(spec.maxSearches),
+      maxSearches: spec.maxSearches,
       emit,
     });
 
@@ -46,6 +58,7 @@ export function handleCompare(request: Request, env: Env): Response {
       verdict: raw.verdict ?? { summary: "", perProduct: [], recommendation: "" },
       sources: Array.isArray(raw.sources) ? raw.sources : [],
       generatedAt: new Date().toISOString(),
+      usage,
     };
 
     emit({ type: "comparison", comparison });
