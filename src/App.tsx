@@ -3,6 +3,7 @@ import type { Candidate, Comparison, Depth, StreamEvent } from "../shared/types"
 import { DEPTHS } from "../shared/types";
 import { loadShared, resolveProduct, runComparison, unwrapError } from "./lib/api";
 import { ActivityLog, type Activity } from "./components/ActivityLog";
+import { toolActivity } from "./lib/activity";
 import { ProductSlot, type Slot } from "./components/ProductSlot";
 import { ComparisonView } from "./components/ComparisonView";
 import { ChatPanel } from "./components/ChatPanel";
@@ -72,11 +73,7 @@ export default function App() {
       try {
         await resolveProduct(slot.query, (event) => {
           if (event.type === "status") pushActivity(key, { kind: "status", text: event.message });
-          else if (event.type === "tool")
-            pushActivity(key, {
-              kind: "tool",
-              text: event.name === "web_search" ? `Searching: ${event.detail}` : `Reading ${event.detail}`,
-            });
+          else if (event.type === "tool") pushActivity(key, toolActivity(event.name, event.detail));
           else if (event.type === "resolved") {
             patchSlot(key, {
               result: event.result,
@@ -137,11 +134,7 @@ export default function App() {
         depth,
         (event: StreamEvent) => {
           if (event.type === "status") push({ kind: "status", text: event.message });
-          else if (event.type === "tool")
-            push({
-              kind: "tool",
-              text: event.name === "web_search" ? `Searching: ${event.detail}` : `Reading ${event.detail}`,
-            });
+          else if (event.type === "tool") push(toolActivity(event.name, event.detail));
           else if (event.type === "thinking") push({ kind: "thinking", text: event.text });
           else if (event.type === "comparison") setComparison(event.comparison);
           else if (event.type === "error") setError(event.message);

@@ -56,12 +56,15 @@ export function handleResolve(request: Request, env: Env): Response {
       ],
       maxTokens: 16000,
       effort: "medium",
-      tools: researchTools(8),
+      tools: researchTools(5),
       emit,
     });
 
     const raw = extractJson<RawResolve>(text);
     const candidates = (raw.candidates ?? []).map((c, i) => normalize(c, i, ogImage));
+
+    emit({ type: "status", message: "Fetching product photos…" });
+    await attachImages(candidates);
 
     const result: ResolveResult = {
       query,
@@ -73,6 +76,43 @@ export function handleResolve(request: Request, env: Env): Response {
 
     emit({ type: "resolved", result } satisfies StreamEvent);
   });
+}
+
+/**
+ * Backfills missing product photos by scraping og:image.
+ *
+ * Asking the model for image URLs doesn't work: it can't see a direct image URL
+ * in a search snippet, so it correctly declines rather than guessing — and we
+ * end up with no photo on the one screen whose entire job is visual
+ * confirmation. Scraping is reliable, but only from the right pages: brand
+ * shops and big retailers answer automated fetches with 401/403/429, while
+ * review and press coverage of the same product answers normally. So we try
+ * several pages per candidate and keep the first that yields an image.
+ */
+async function attachImages(candidates: Candidate[]): Promise<void> {
+  await Promise.all(
+    candidates.map(async (candidate) => {
+      if (candidate.imageUrl) return;
+
+      // The model is told to order imageSources most-scrapable first; sourceUrl
+      // is the least likely to work, so it goes last.
+      const pages = [...candidate.imageSources, candidate.sourceUrl]
+        .filter((url): url is string => Boolean(url))
+        .slice(0, 5);
+
+      const found = await Promise.all(
+        pages.map(async (url) => {
+          try {
+            return (await scrape(url)).ogImage;
+          } catch {
+            return null;
+          }
+        }),
+      );
+
+      candidate.imageUrl = found.find(Boolean) ?? null;
+    }),
+  );
 }
 
 function normalize(c: Partial<Candidate>, index: number, fallbackImage: string | null): Candidate {
@@ -91,6 +131,7 @@ function normalize(c: Partial<Candidate>, index: number, fallbackImage: string |
     // didn't return one of its own.
     imageUrl: c.imageUrl ?? (index === 0 ? fallbackImage : null),
     sourceUrl: c.sourceUrl ?? null,
+    imageSources: Array.isArray(c.imageSources) ? c.imageSources.slice(0, 4) : [],
     confidence: typeof c.confidence === "number" ? clamp(c.confidence) : 0.5,
   };
 }

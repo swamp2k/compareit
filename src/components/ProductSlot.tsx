@@ -1,6 +1,6 @@
 import type { Candidate, ResolveResult } from "../../shared/types";
-import { proxiedImage } from "../lib/api";
 import { ActivityLog, type Activity } from "./ActivityLog";
+import { ProductImage } from "./ProductImage";
 
 export type SlotStatus = "empty" | "resolving" | "choosing" | "confirmed" | "error";
 
@@ -97,16 +97,14 @@ export function ProductSlot({
 }
 
 function ConfirmedHeader({ candidate, onReset }: { candidate: Candidate; onReset: () => void }) {
-  const image = proxiedImage(candidate.imageUrl);
   return (
     <div className="confirmed">
-      {image ? (
-        <img className="confirmed__img" src={image} alt="" loading="lazy" />
-      ) : (
-        <div className="confirmed__img confirmed__img--empty" aria-hidden="true">
-          ?
-        </div>
-      )}
+      <ProductImage
+        className="confirmed__img"
+        url={candidate.imageUrl}
+        alt=""
+        fallback="?"
+      />
       <div className="confirmed__body">
         <strong className="confirmed__name">{candidate.name}</strong>
         <span className="confirmed__meta">
@@ -132,6 +130,10 @@ function CandidatePicker({
   }
 
   const ambiguous = result.candidates.length > 1;
+  // The model spreads confidence across candidates like a probability
+  // distribution, so with four options even the best one scores ~0.3. Banding
+  // against the leader keeps the colour meaningful instead of all-red.
+  const best = Math.max(...result.candidates.map((c) => c.confidence), 0.01);
 
   return (
     <div className="picker">
@@ -142,7 +144,6 @@ function CandidatePicker({
       </p>
       <div className="picker__grid">
         {result.candidates.map((candidate) => {
-          const image = proxiedImage(candidate.imageUrl);
           return (
             <button
               key={candidate.id}
@@ -151,19 +152,17 @@ function CandidatePicker({
               type="button"
             >
               <div className="card__media">
-                {image ? (
-                  <img src={image} alt={candidate.name} loading="lazy" />
-                ) : (
-                  <span className="card__noimage">no photo found</span>
-                )}
+                <ProductImage url={candidate.imageUrl} alt={candidate.name} />
               </div>
               <div className="card__body">
                 <strong className="card__name">{candidate.name}</strong>
                 <div className="card__tags">
                   {candidate.year && <span className="tag tag--year">{candidate.year}</span>}
                   {candidate.variant && <span className="tag">{candidate.variant}</span>}
-                  <span className={`tag tag--conf tag--conf-${confidenceBand(candidate.confidence)}`}>
-                    {Math.round(candidate.confidence * 100)}% match
+                  <span
+                    className={`tag tag--conf tag--conf-${confidenceBand(candidate.confidence, best)}`}
+                  >
+                    {candidate.confidence >= best ? "most likely" : `${Math.round((candidate.confidence / best) * 100)}% as likely`}
                   </span>
                 </div>
                 {candidate.keyIdentifiers.length > 0 && (
@@ -200,9 +199,10 @@ function CandidatePicker({
   );
 }
 
-function confidenceBand(value: number): "high" | "mid" | "low" {
-  if (value >= 0.75) return "high";
-  if (value >= 0.45) return "mid";
+function confidenceBand(value: number, best: number): "high" | "mid" | "low" {
+  const ratio = value / best;
+  if (ratio >= 0.85) return "high";
+  if (ratio >= 0.5) return "mid";
   return "low";
 }
 

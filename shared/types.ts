@@ -28,6 +28,9 @@ export interface Candidate {
   disambiguation: string | null;
   imageUrl: string | null;
   sourceUrl: string | null;
+  /** Extra pages that likely show this product, tried in turn when scraping a
+   *  photo — brand and retailer pages routinely block automated fetches. */
+  imageSources: string[];
   confidence: number;
 }
 

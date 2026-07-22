@@ -230,7 +230,7 @@ a { color: var(--accent); text-underline-offset: 2px; }
   background: var(--bg-sunken);
   padding: 2px;
 }
-.confirmed__img--empty { display: grid; place-items: center; color: var(--text-faint); }
+span.confirmed__img { font-size: 1rem; }
 
 .confirmed__body { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .confirmed__name { font-size: 1rem; overflow-wrap: anywhere; }
@@ -278,7 +278,16 @@ a { color: var(--accent); text-underline-offset: 2px; }
   overflow: hidden;
 }
 .card__media img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.card__noimage { color: #999; font-size: 0.78rem; }
+
+.noimage {
+  display: grid;
+  place-items: center;
+  width: 100%; height: 100%;
+  color: var(--text-faint);
+  font-size: 0.78rem;
+  text-align: center;
+  background: var(--bg-sunken);
+}
 
 .card__name { font-size: 0.95rem; line-height: 1.35; display: block; overflow-wrap: anywhere; }
 

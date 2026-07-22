@@ -84,14 +84,13 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<string> {
           toolInputs.set(event.index, { name: block.name ?? "tool", buf: "" });
         } else if (block.type === "web_search_tool_result") {
           const content = block.content;
-          if (Array.isArray(content)) {
-            emit?.({ type: "tool", name: "web_search", detail: `${content.length} results` });
-          } else {
-            const code = (content as { error_code?: string })?.error_code ?? "no results";
-            emit?.({ type: "tool", name: "web_search", detail: code });
-          }
+          // A successful search returns a list; an error returns one object.
+          const detail = Array.isArray(content)
+            ? `${content.length} results`
+            : ((content as { error_code?: string })?.error_code ?? "no results");
+          emit?.({ type: "tool", name: "search_result", detail });
         } else if (block.type === "web_fetch_tool_result") {
-          emit?.({ type: "tool", name: "web_fetch", detail: "page read" });
+          emit?.({ type: "tool", name: "fetch_result", detail: "page read" });
         }
       } else if (event.type === "content_block_delta") {
         const delta = event.delta as {
@@ -114,9 +113,10 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<string> {
         const entry = toolInputs.get(event.index);
         if (entry) {
           toolInputs.delete(event.index);
-          const detail = describeToolInput(entry.buf);
-          if (entry.name === "web_search") searchCount++;
-          emit?.({ type: "tool", name: entry.name, detail });
+          for (const call of describeToolCall(entry.name, entry.buf)) {
+            if (call.name === "web_search") searchCount++;
+            emit?.(call);
+          }
         }
       }
     }
@@ -151,14 +151,44 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<string> {
   throw new Error("Research did not converge after several continuations. Try a narrower comparison.");
 }
 
-function describeToolInput(buf: string): string {
-  if (!buf) return "";
+/**
+ * Turns one server-tool invocation into the events worth showing a user.
+ *
+ * The `_20260209` web tools run their dynamic result filtering inside a code
+ * execution sandbox, so searches surface as `code_execution` blocks whose input
+ * is a Python snippet. The real queries live inside that snippet — pulling them
+ * out gives a readable trace instead of raw Python or nothing at all.
+ */
+function describeToolCall(
+  name: string,
+  buf: string,
+): Extract<StreamEvent, { type: "tool" }>[] {
+  if (!buf) return [];
+
+  let parsed: { query?: string; url?: string; code?: string };
   try {
-    const parsed = JSON.parse(buf) as { query?: string; url?: string };
-    if (parsed.query) return parsed.query;
-    if (parsed.url) return parsed.url;
+    parsed = JSON.parse(buf) as typeof parsed;
   } catch {
-    /* partial JSON — fall through */
+    return [];
   }
-  return buf.slice(0, 120);
+
+  if (parsed.query) return [{ type: "tool", name: "web_search", detail: parsed.query }];
+  if (parsed.url) return [{ type: "tool", name: "web_fetch", detail: parsed.url }];
+
+  if (parsed.code) {
+    const queries = [...parsed.code.matchAll(/["']query["']\s*:\s*["']([^"']{3,160})["']/g)].map(
+      (match) => match[1],
+    );
+    const urls = [...parsed.code.matchAll(/["']url["']\s*:\s*["'](https?:\/\/[^"']+)["']/g)].map(
+      (match) => match[1],
+    );
+    const events: Extract<StreamEvent, { type: "tool" }>[] = [
+      ...queries.map((query) => ({ type: "tool" as const, name: "web_search", detail: query })),
+      ...urls.map((url) => ({ type: "tool" as const, name: "web_fetch", detail: url })),
+    ];
+    // A code block with no query or URL is filtering machinery, not research.
+    return events;
+  }
+
+  return [{ type: "tool", name, detail: "" }];
 }

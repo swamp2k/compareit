@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Comparison } from "../../shared/types";
-import { proxiedImage, createShareLink, unwrapError } from "../lib/api";
+import { createShareLink, unwrapError } from "../lib/api";
 import { download, type ExportFormat } from "../lib/export";
+import { ProductImage } from "./ProductImage";
 
 const EXPORTS: { id: ExportFormat; label: string }[] = [
   { id: "pdf", label: "PDF" },
@@ -211,11 +212,10 @@ function ProductHeader({ comparison }: { comparison: Comparison }) {
   return (
     <div className="lineup">
       {comparison.products.map((product, i) => {
-        const image = proxiedImage(product.imageUrl);
         return (
           <div className="lineup__item" key={i}>
             <div className="lineup__media">
-              {image ? <img src={image} alt={product.name} /> : <span>?</span>}
+              <ProductImage url={product.imageUrl} alt={product.name} fallback="?" />
             </div>
             <div>
               <strong>{product.name}</strong>

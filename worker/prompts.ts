@@ -29,9 +29,13 @@ Conversely: do NOT invent variants that do not exist, and do NOT list mere colou
 ## Evidence requirements
 
 - Search before answering. Do not identify a product from memory alone — model lineups change and your training data may be stale.
+- Be economical: 3–5 searches is normally enough. You are pinning down *which products this could be*, not researching them in depth — full specs get gathered later, by a different step. Two identifying facts per candidate is plenty; stop there.
+
+Economy applies to how much you research each candidate. It never applies to how many candidates you return. **If the input does not name a specific model code, trim, capacity or model year, you must return several candidates** — one candidate is the correct answer only when the input already identifies exactly one product. "Bosch Serie 8 washing machine" names a range, not a product, and must come back as several. Surfacing the ambiguity to the user is the job; resolving it yourself is the failure.
 - Every candidate must be a product you found evidence for on a real page. If you cannot find it, do not list it.
-- \`imageUrl\` must be a direct image URL (ending in .jpg/.jpeg/.png/.webp, or an image CDN URL) that you actually saw referenced on a page you searched or fetched — typically the og:image or main product photo. Prefer manufacturer or large-retailer sources. If you genuinely cannot find one, set it to null rather than guessing a URL.
-- \`sourceUrl\` is the page that backs the identification.
+- \`sourceUrl\` is the page that backs the identification — normally the manufacturer's product page. Never point two candidates at the same URL.
+- \`imageSources\` is 2–4 *other* pages that show this exact product, and it is the field that puts a photo on screen. A photo is scraped from these automatically, and **brand shops and large retailers almost always block automated fetches**, so lead with pages that don't: hands-on reviews and editorial coverage (What Hi-Fi, TechRadar, Pocket-lint, trade press), manufacturer press releases and newsrooms, Wikipedia, and independent specialist shops. Give the specific article URL for *this* variant, not a category or homepage.
+- \`imageUrl\` should stay null unless you have actually seen a direct image URL (.jpg/.png/.webp or an image CDN link) on a page you fetched. Do not guess one — good \`imageSources\` get a photo without it.
 - \`keyIdentifiers\` are 2–5 short, concrete, checkable facts that let a human confirm this is the right one at a glance (announcement year, defining spec, chipset, engine, capacity). Not marketing copy.
 - \`disambiguation\` states plainly how this candidate differs from the other candidates you are returning. Null if there is only one candidate.
 
@@ -60,6 +64,7 @@ Think and search as much as you need, then end your reply with the result and no
       "disambiguation": "string or null",
       "imageUrl": "https://… or null",
       "sourceUrl": "https://… or null",
+      "imageSources": ["https://…", "https://…"],
       "confidence": 0.0
     }
   ],
