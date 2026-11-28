@@ -1,17 +1,37 @@
 import type { Env } from "../env";
-import type { ProviderSpec } from "../providers/registry";
+import type { ModelSpec, ProviderSpec } from "../providers/registry";
 import { PROVIDERS } from "../providers/registry";
 import type { ProviderOption } from "../../shared/types";
 
 export interface ProviderClientConfig {
-  apiKey: string;
+  apiKey: string | null;
+  authToken?: string | null;
   baseURL?: string;
   defaultHeaders?: Record<string, string | null>;
   viaAiGateway: boolean;
+  useAliases: boolean;
 }
 
 export function isAiGatewayConfigured(env: Env): boolean {
   return Boolean(env.CF_ACCOUNT_ID && env.CF_AI_GATEWAY_ID && env.CF_AIG_TOKEN);
+}
+
+export function hasAiGatewayAliases(env: Env): boolean {
+  return Boolean(
+    env.CF_AI_MODEL_FAST?.trim() ||
+      env.CF_AI_MODEL_SMART?.trim() ||
+      env.CF_AI_MODEL_DEEP?.trim(),
+  );
+}
+
+export function resolveModel(
+  env: Env,
+  model: ModelSpec,
+  clientConfig: ProviderClientConfig,
+): ModelSpec {
+  if (!clientConfig.useAliases || !model.aliasEnv) return model;
+  const alias = env[model.aliasEnv]?.trim();
+  return alias ? { ...model, id: alias } : model;
 }
 
 /**
@@ -19,14 +39,29 @@ export function isAiGatewayConfigured(env: Env): boolean {
  *
  * Providers with `aiGatewaySlug` route through Cloudflare AI Gateway using
  * stored BYOK credentials when `CF_ACCOUNT_ID`, `CF_AI_GATEWAY_ID`, and
- * `CF_AIG_TOKEN` are configured, falling back to direct provider secrets
- * otherwise.
+ * `CF_AIG_TOKEN` are configured. When model aliases (`CF_AI_MODEL_*`) are set,
+ * requests use `/accounts/{id}/ai/v1/messages` so `custom/*` aliases resolve
+ * on the gateway; otherwise they use the provider-native gateway endpoint.
  */
 export async function resolveClientConfig(
   env: Env,
   spec: ProviderSpec,
 ): Promise<ProviderClientConfig> {
   if (spec.aiGatewaySlug && isAiGatewayConfigured(env)) {
+    if (hasAiGatewayAliases(env)) {
+      return {
+        apiKey: null,
+        authToken: env.CF_AIG_TOKEN!,
+        baseURL: `https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/ai`,
+        defaultHeaders: {
+          "cf-aig-gateway-id": env.CF_AI_GATEWAY_ID!,
+          "x-api-key": null,
+        },
+        viaAiGateway: true,
+        useAliases: true,
+      };
+    }
+
     return {
       apiKey: "placeholder",
       baseURL: `https://gateway.ai.cloudflare.com/v1/${env.CF_ACCOUNT_ID}/${env.CF_AI_GATEWAY_ID}/${spec.aiGatewaySlug}`,
@@ -36,6 +71,7 @@ export async function resolveClientConfig(
         Authorization: null,
       },
       viaAiGateway: true,
+      useAliases: false,
     };
   }
 
@@ -58,6 +94,7 @@ export async function resolveClientConfig(
     apiKey: key,
     baseURL: spec.baseURL,
     viaAiGateway: false,
+    useAliases: false,
   };
 }
 

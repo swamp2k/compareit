@@ -96,8 +96,9 @@ npm install
 npm run db:remote      # apply the schema to D1
 npm run db:local       # and to the local dev database
 
-# Cloudflare AI Gateway token for Anthropic BYOK (CF_ACCOUNT_ID and
-# CF_AI_GATEWAY_ID are set in wrangler.jsonc):
+# Cloudflare AI Gateway token for Anthropic BYOK (CF_ACCOUNT_ID,
+# CF_AI_GATEWAY_ID, and CF_AI_MODEL_* aliases are set in wrangler.jsonc):
+# Needs Account > AI Gateway > Run + Account > Workers AI > Read for aliases.
 cp .dev.vars.example .dev.vars   # then edit it, for local dev
 npx wrangler secret put CF_AIG_TOKEN   # for production
 ```

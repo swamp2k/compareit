@@ -2,7 +2,7 @@ import type { Env } from "../env";
 import type { ChatMessage, Comparison } from "../../shared/types";
 import { runAgent } from "../lib/agent";
 import { providerFor } from "../providers/registry";
-import { resolveClientConfig } from "../lib/keys";
+import { resolveClientConfig, resolveModel } from "../lib/keys";
 import { chatSystem } from "../prompts";
 import { sseResponse } from "../lib/sse";
 
@@ -24,7 +24,7 @@ export function handleChat(request: Request, env: Env): Response {
 
     await runAgent(env, {
       provider,
-      model: provider.models.chat,
+      model: resolveModel(env, provider.models.chat, clientConfig),
       clientConfig,
       // The comparison sits in the cached system prefix, so a long chat only
       // pays full price for it once.

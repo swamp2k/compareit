@@ -1,5 +1,7 @@
 import type { Depth, ProviderId } from "../../shared/types";
 
+export type AliasEnvKey = "CF_AI_MODEL_FAST" | "CF_AI_MODEL_SMART" | "CF_AI_MODEL_DEEP";
+
 export interface ModelSpec {
   id: string;
   /** USD per million tokens. */
@@ -10,6 +12,8 @@ export interface ModelSpec {
   /** Model-level overrides (fall back to provider capabilities when omitted). */
   adaptiveThinking?: boolean;
   effort?: boolean;
+  /** Env var name for a Cloudflare AI Gateway model alias (e.g. custom/fast). */
+  aliasEnv?: AliasEnvKey;
 }
 
 export interface ProviderSpec {
@@ -51,9 +55,22 @@ const HAIKU: ModelSpec = {
   cachedInput: 0.1,
   adaptiveThinking: false,
   effort: false,
+  aliasEnv: "CF_AI_MODEL_FAST",
 };
-const SONNET: ModelSpec = { id: "claude-sonnet-5", input: 2, output: 10, cachedInput: 0.2 };
-const OPUS: ModelSpec = { id: "claude-opus-4-8", input: 5, output: 25, cachedInput: 0.5 };
+const SONNET: ModelSpec = {
+  id: "claude-sonnet-5",
+  input: 2,
+  output: 10,
+  cachedInput: 0.2,
+  aliasEnv: "CF_AI_MODEL_SMART",
+};
+const OPUS: ModelSpec = {
+  id: "claude-opus-4-8",
+  input: 5,
+  output: 25,
+  cachedInput: 0.5,
+  aliasEnv: "CF_AI_MODEL_DEEP",
+};
 
 /* DeepSeek. `deepseek-chat` / `deepseek-reasoner` are retired on 2026-07-24 —
  * these v4 names are the current ones. */

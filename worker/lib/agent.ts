@@ -79,6 +79,7 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<AgentResul
 
   const client = new Anthropic({
     apiKey: opts.clientConfig.apiKey,
+    authToken: opts.clientConfig.authToken ?? undefined,
     baseURL: opts.clientConfig.baseURL,
     ...(Object.keys(defaultHeaders).length > 0 ? { defaultHeaders } : {}),
   });

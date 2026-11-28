@@ -3,7 +3,7 @@ import type { Candidate, ResolveResult } from "../../shared/types";
 import { runAgent } from "../lib/agent";
 import { extractJson } from "../lib/extract";
 import { providerFor } from "../providers/registry";
-import { resolveClientConfig } from "../lib/keys";
+import { resolveClientConfig, resolveModel } from "../lib/keys";
 import { resolveSystem, resolveUserMessage } from "../prompts";
 import { fetchPage, pageImage } from "../lib/research";
 import { looksLikeUrl, normalizeUrl } from "../lib/scrape";
@@ -54,7 +54,7 @@ export function handleResolve(request: Request, env: Env): Response {
 
     const { text } = await runAgent(env, {
       provider,
-      model: provider.models.resolve,
+      model: resolveModel(env, provider.models.resolve, clientConfig),
       clientConfig,
       system: resolveSystem(),
       userMessage: resolveUserMessage({ query, fromUrl, pageTitle, pageText, pageUrl }),

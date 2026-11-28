@@ -3,7 +3,7 @@ import type { Candidate, Comparison, Depth } from "../../shared/types";
 import { runAgent } from "../lib/agent";
 import { extractJson } from "../lib/extract";
 import { providerFor } from "../providers/registry";
-import { resolveClientConfig } from "../lib/keys";
+import { resolveClientConfig, resolveModel } from "../lib/keys";
 import { DEPTH_SPEC, compareSystem, compareUserMessage } from "../prompts";
 import { sseResponse } from "../lib/sse";
 
@@ -26,7 +26,7 @@ export function handleCompare(request: Request, env: Env): Response {
     const spec = DEPTH_SPEC[depth];
     const provider = providerFor(body.provider);
     const clientConfig = await resolveClientConfig(env, provider);
-    const model = provider.models.compare[depth];
+    const model = resolveModel(env, provider.models.compare[depth], clientConfig);
 
     emit({
       type: "status",

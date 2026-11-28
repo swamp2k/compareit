@@ -6,7 +6,7 @@ import { handleCreateShare, handleGetShare } from "./routes/share";
 import { handleImage } from "./routes/image";
 import { errorMessage, json } from "./lib/sse";
 import { RateLimited, enforceLimit, sweepUsage } from "./lib/ratelimit";
-import { isAiGatewayConfigured, providerOptions } from "./lib/keys";
+import { hasAiGatewayAliases, isAiGatewayConfigured, providerOptions } from "./lib/keys";
 import { isResearchConfigured } from "./lib/research";
 
 export default {
@@ -28,6 +28,13 @@ export default {
           aiGateway: {
             configured: isAiGatewayConfigured(env),
             gatewayId: env.CF_AI_GATEWAY_ID ?? null,
+            aliases: hasAiGatewayAliases(env)
+              ? {
+                  fast: env.CF_AI_MODEL_FAST ?? null,
+                  smart: env.CF_AI_MODEL_SMART ?? null,
+                  deep: env.CF_AI_MODEL_DEEP ?? null,
+                }
+              : null,
           },
           researchConfigured: isResearchConfigured(env),
           searchMode: isResearchConfigured(env) ? "research-service" : "anthropic-web-search",
