@@ -7,6 +7,9 @@ export interface ModelSpec {
   output: number;
   /** Price of a cache *read*; omitted when the provider doesn't report one. */
   cachedInput?: number;
+  /** Model-level overrides (fall back to provider capabilities when omitted). */
+  adaptiveThinking?: boolean;
+  effort?: boolean;
 }
 
 export interface ProviderSpec {
@@ -41,7 +44,14 @@ export interface ProviderSpec {
 /* Anthropic list prices, USD per MTok. Sonnet 5 is on introductory pricing
  * ($2/$10) through 2026-08-31, after which it reverts to $3/$15 — update these
  * numbers then or the cost estimates will read low. */
-const HAIKU: ModelSpec = { id: "claude-haiku-4-5", input: 1, output: 5, cachedInput: 0.1 };
+const HAIKU: ModelSpec = {
+  id: "claude-haiku-4-5",
+  input: 1,
+  output: 5,
+  cachedInput: 0.1,
+  adaptiveThinking: false,
+  effort: false,
+};
 const SONNET: ModelSpec = { id: "claude-sonnet-5", input: 2, output: 10, cachedInput: 0.2 };
 const OPUS: ModelSpec = { id: "claude-opus-4-8", input: 5, output: 25, cachedInput: 0.5 };
 

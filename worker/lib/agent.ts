@@ -107,10 +107,14 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<AgentResul
     // Withdrawing the tools is what actually ends the research phase — a model
     // that still has a search tool will keep reaching for it.
     if (!toolsExhausted) params.tools = TOOLS;
-    if (opts.provider.capabilities.adaptiveThinking) {
+    const supportsAdaptiveThinking =
+      opts.model.adaptiveThinking ?? opts.provider.capabilities.adaptiveThinking;
+    const supportsEffort = opts.model.effort ?? opts.provider.capabilities.effort;
+
+    if (supportsAdaptiveThinking) {
       params.thinking = { type: "adaptive", display: "summarized" };
     }
-    if (opts.provider.capabilities.effort) {
+    if (supportsEffort) {
       params.output_config = { effort: opts.effort };
     }
 
