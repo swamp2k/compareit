@@ -3,7 +3,7 @@ import type { Candidate, ResolveResult } from "../../shared/types";
 import { runAgent } from "../lib/agent";
 import { extractJson } from "../lib/extract";
 import { providerFor } from "../providers/registry";
-import { resolveKey } from "../lib/keys";
+import { resolveClientConfig } from "../lib/keys";
 import { RESOLVE_SYSTEM, resolveUserMessage } from "../prompts";
 import { fetchPage, pageImage } from "../lib/research";
 import { looksLikeUrl, normalizeUrl } from "../lib/scrape";
@@ -21,7 +21,7 @@ export function handleResolve(request: Request, env: Env): Response {
     if (!query) throw new Error("Enter a product name or paste a link.");
 
     const provider = providerFor(body.provider);
-    const apiKey = await resolveKey(env, provider);
+    const clientConfig = await resolveClientConfig(env, provider);
 
     const fromUrl = looksLikeUrl(query);
     let pageTitle: string | null = null;
@@ -55,13 +55,14 @@ export function handleResolve(request: Request, env: Env): Response {
     const { text } = await runAgent(env, {
       provider,
       model: provider.models.resolve,
-      apiKey,
+      clientConfig,
       system: RESOLVE_SYSTEM,
       userMessage: resolveUserMessage({ query, fromUrl, pageTitle, pageText, pageUrl }),
       maxTokens: 16000,
       effort: "medium",
       maxSearches: 5,
       emit,
+      metadata: { app: "compareit", route: "resolve", provider: provider.id },
     });
 
     const raw = extractJson<RawResolve>(text);

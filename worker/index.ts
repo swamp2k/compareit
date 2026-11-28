@@ -6,7 +6,7 @@ import { handleCreateShare, handleGetShare } from "./routes/share";
 import { handleImage } from "./routes/image";
 import { errorMessage, json } from "./lib/sse";
 import { RateLimited, enforceLimit, sweepUsage } from "./lib/ratelimit";
-import { providerOptions } from "./lib/keys";
+import { isAiGatewayConfigured, providerOptions } from "./lib/keys";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -24,6 +24,10 @@ export default {
         return json({
           ok: true,
           providers: providerOptions(env),
+          aiGateway: {
+            configured: isAiGatewayConfigured(env),
+            gatewayId: env.CF_AI_GATEWAY_ID ?? null,
+          },
           researchConfigured: Boolean(env.RESEARCH_URL),
         });
       }

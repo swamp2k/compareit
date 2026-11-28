@@ -15,6 +15,10 @@ export interface ProviderSpec {
   /** Anthropic's own API when undefined. DeepSeek exposes an
    *  Anthropic-compatible surface, so one client serves both. */
   baseURL?: string;
+  /** Provider slug on Cloudflare AI Gateway. When set and AI Gateway is
+   *  configured, requests route through the gateway using stored BYOK
+   *  credentials. */
+  aiGatewaySlug?: string;
   /** Column in the `provider_keys` table / name of the fallback secret. */
   keyName: string;
   capabilities: {
@@ -58,6 +62,7 @@ export const PROVIDERS: Record<ProviderId, ProviderSpec> = {
   anthropic: {
     id: "anthropic",
     label: "Claude",
+    aiGatewaySlug: "anthropic",
     keyName: "ANTHROPIC_API_KEY",
     capabilities: { effort: true, adaptiveThinking: true, cacheControl: true },
     models: {

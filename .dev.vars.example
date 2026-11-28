@@ -1,3 +1,12 @@
 # Copy to .dev.vars for local development (.dev.vars is gitignored).
-# Get a key at https://platform.claude.com/settings/keys
-ANTHROPIC_API_KEY=sk-ant-...
+
+# Primary: Cloudflare AI Gateway token (with AI Gateway - Run permission).
+# CF_ACCOUNT_ID and CF_AI_GATEWAY_ID are configured in wrangler.jsonc vars.
+# Anthropic requests route through AI Gateway using stored BYOK credentials.
+CF_AIG_TOKEN=
+
+# Optional direct fallback if not using AI Gateway for Anthropic:
+# ANTHROPIC_API_KEY=sk-ant-...
+
+# Optional DeepSeek key (calls api.deepseek.com directly):
+# DEEPSEEK_API_KEY=

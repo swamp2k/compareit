@@ -3,7 +3,7 @@ import type { Candidate, Comparison, Depth } from "../../shared/types";
 import { runAgent } from "../lib/agent";
 import { extractJson } from "../lib/extract";
 import { providerFor } from "../providers/registry";
-import { resolveKey } from "../lib/keys";
+import { resolveClientConfig } from "../lib/keys";
 import { DEPTH_SPEC, compareSystem, compareUserMessage } from "../prompts";
 import { sseResponse } from "../lib/sse";
 
@@ -25,7 +25,7 @@ export function handleCompare(request: Request, env: Env): Response {
 
     const spec = DEPTH_SPEC[depth];
     const provider = providerFor(body.provider);
-    const apiKey = await resolveKey(env, provider);
+    const clientConfig = await resolveClientConfig(env, provider);
     const model = provider.models.compare[depth];
 
     emit({
@@ -36,13 +36,14 @@ export function handleCompare(request: Request, env: Env): Response {
     const { text, usage } = await runAgent(env, {
       provider,
       model,
-      apiKey,
+      clientConfig,
       system: compareSystem(depth, products.length),
       userMessage: compareUserMessage(products, depth),
       maxTokens: spec.maxTokens,
       effort: spec.effort,
       maxSearches: spec.maxSearches,
       emit,
+      metadata: { app: "compareit", route: "compare", provider: provider.id, depth },
     });
 
     emit({ type: "status", message: "Assembling the comparison…" });

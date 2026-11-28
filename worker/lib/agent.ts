@@ -3,6 +3,7 @@ import type { Env } from "../env";
 import type { RunUsage, StreamEvent } from "../../shared/types";
 import type { ModelSpec, ProviderSpec, Usage } from "../providers/registry";
 import { addTurnCost, emptyUsage } from "../providers/registry";
+import type { ProviderClientConfig } from "./keys";
 import { fetchPage, webSearch } from "./research";
 
 export type Effort = "low" | "medium" | "high" | "xhigh";
@@ -47,7 +48,7 @@ const TOOLS: Anthropic.Messages.ToolUnion[] = [
 export interface AgentOptions {
   provider: ProviderSpec;
   model: ModelSpec;
-  apiKey: string;
+  clientConfig: ProviderClientConfig;
   system: string;
   userMessage: string;
   maxTokens: number;
@@ -58,6 +59,8 @@ export interface AgentOptions {
   /** Stream assistant prose to the client (chat does; the JSON-producing
    *  routes only report progress). */
   streamText?: boolean;
+  /** Optional metadata tagged onto AI Gateway logs via `cf-aig-metadata`. */
+  metadata?: Record<string, string | number | boolean>;
 }
 
 export interface AgentResult {
@@ -70,9 +73,17 @@ const KEEP_FULL_RESULTS_FOR_TURNS = 3;
 const MAX_TURNS = 24;
 
 export async function runAgent(env: Env, opts: AgentOptions): Promise<AgentResult> {
+  const defaultHeaders: Record<string, string | null> = {
+    ...(opts.clientConfig.defaultHeaders ?? {}),
+  };
+  if (opts.clientConfig.viaAiGateway && opts.metadata) {
+    defaultHeaders["cf-aig-metadata"] = JSON.stringify(opts.metadata);
+  }
+
   const client = new Anthropic({
-    apiKey: opts.apiKey,
-    baseURL: opts.provider.baseURL,
+    apiKey: opts.clientConfig.apiKey,
+    baseURL: opts.clientConfig.baseURL,
+    ...(Object.keys(defaultHeaders).length > 0 ? { defaultHeaders } : {}),
   });
 
   const messages: Anthropic.MessageParam[] = [

@@ -2,7 +2,7 @@ import type { Env } from "../env";
 import type { ChatMessage, Comparison } from "../../shared/types";
 import { runAgent } from "../lib/agent";
 import { providerFor } from "../providers/registry";
-import { resolveKey } from "../lib/keys";
+import { resolveClientConfig } from "../lib/keys";
 import { chatSystem } from "../prompts";
 import { sseResponse } from "../lib/sse";
 
@@ -20,12 +20,12 @@ export function handleChat(request: Request, env: Env): Response {
     if (messages.length === 0) throw new Error("Ask a question first.");
 
     const provider = providerFor(body.provider ?? comparison.usage?.provider);
-    const apiKey = await resolveKey(env, provider);
+    const clientConfig = await resolveClientConfig(env, provider);
 
     await runAgent(env, {
       provider,
       model: provider.models.chat,
-      apiKey,
+      clientConfig,
       // The comparison sits in the cached system prefix, so a long chat only
       // pays full price for it once.
       system: chatSystem(JSON.stringify(comparison)),
@@ -35,6 +35,7 @@ export function handleChat(request: Request, env: Env): Response {
       maxSearches: 4,
       emit,
       streamText: true,
+      metadata: { app: "compareit", route: "chat", provider: provider.id },
     });
   });
 }
