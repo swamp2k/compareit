@@ -4,46 +4,43 @@ import type { RunUsage, StreamEvent } from "../../shared/types";
 import type { ModelSpec, ProviderSpec, Usage } from "../providers/registry";
 import { addTurnCost, emptyUsage } from "../providers/registry";
 import type { ProviderClientConfig } from "./keys";
-import { fetchPage, webSearch } from "./research";
+import { fetchPage, isResearchConfigured, webSearch } from "./research";
 
 export type Effort = "low" | "medium" | "high" | "xhigh";
 
-/** Client-executed research tools. Identical for every provider, which is what
- *  lets one code path serve both Claude and DeepSeek. */
-const TOOLS: Anthropic.Messages.ToolUnion[] = [
-  {
-    name: "web_search",
-    description:
-      "Search the web. Returns titles, URLs and short snippets. Snippets are " +
-      "rarely enough on their own — follow up with fetch_page on the URLs that " +
-      "look authoritative.",
-    input_schema: {
-      type: "object",
-      properties: {
-        query: { type: "string", description: "The search query." },
-        count: {
-          type: "integer",
-          description: "How many results to return (1-8, default 6).",
-        },
+const CLIENT_WEB_SEARCH_TOOL: Anthropic.Messages.Tool = {
+  name: "web_search",
+  description:
+    "Search the web. Returns titles, URLs and short snippets. Snippets are " +
+    "rarely enough on their own — follow up with fetch_page on the URLs that " +
+    "look authoritative.",
+  input_schema: {
+    type: "object",
+    properties: {
+      query: { type: "string", description: "The search query." },
+      count: {
+        type: "integer",
+        description: "How many results to return (1-8, default 6).",
       },
-      required: ["query"],
     },
+    required: ["query"],
   },
-  {
-    name: "fetch_page",
-    description:
-      "Fetch one web page and return its readable text plus its main image URL. " +
-      "Use this to read specs, prices and reviews properly rather than guessing " +
-      "from a search snippet.",
-    input_schema: {
-      type: "object",
-      properties: {
-        url: { type: "string", description: "Absolute URL of the page to read." },
-      },
-      required: ["url"],
+};
+
+const FETCH_PAGE_TOOL: Anthropic.Messages.Tool = {
+  name: "fetch_page",
+  description:
+    "Fetch one web page and return its readable text plus its main image URL. " +
+    "Use this to read specs, prices and reviews properly rather than guessing " +
+    "from a search snippet.",
+  input_schema: {
+    type: "object",
+    properties: {
+      url: { type: "string", description: "Absolute URL of the page to read." },
     },
+    required: ["url"],
   },
-];
+};
 
 export interface AgentOptions {
   provider: ProviderSpec;
@@ -91,6 +88,7 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<AgentResul
   ];
   const usage: Usage = emptyUsage();
   const emit = opts.emit;
+  const useAnthropicWebSearch = !isResearchConfigured(env) && opts.provider.id === "anthropic";
   let text = "";
 
   for (let turn = 0; turn < MAX_TURNS; turn++) {
@@ -106,7 +104,24 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<AgentResul
     };
     // Withdrawing the tools is what actually ends the research phase — a model
     // that still has a search tool will keep reaching for it.
-    if (!toolsExhausted) params.tools = TOOLS;
+    if (!toolsExhausted) {
+      if (useAnthropicWebSearch) {
+        const remainingSearches = Math.max(1, opts.maxSearches - usage.searches);
+        const serverSearchTool: Anthropic.Messages.WebSearchTool20250305 = {
+          type: "web_search_20250305",
+          name: "web_search",
+          max_uses: remainingSearches,
+          user_location: {
+            type: "approximate",
+            country: "DK",
+            timezone: "Europe/Copenhagen",
+          },
+        };
+        params.tools = [serverSearchTool, FETCH_PAGE_TOOL];
+      } else {
+        params.tools = [CLIENT_WEB_SEARCH_TOOL, FETCH_PAGE_TOOL];
+      }
+    }
     const supportsAdaptiveThinking =
       opts.model.adaptiveThinking ?? opts.provider.capabilities.adaptiveThinking;
     const supportsEffort = opts.model.effort ?? opts.provider.capabilities.effort;
@@ -120,11 +135,23 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<AgentResul
 
     const stream = client.messages.stream(params as never);
     const pendingInputs = new Map<number, string>();
+    const serverToolInputs = new Map<number, { name: string; json: string }>();
 
     for await (const event of stream) {
       if (event.type === "content_block_start") {
-        const block = event.content_block as { type: string };
-        if (block.type === "tool_use") pendingInputs.set(event.index, "");
+        const block = event.content_block as { type: string; name?: string; content?: unknown };
+        if (block.type === "tool_use") {
+          pendingInputs.set(event.index, "");
+        } else if (block.type === "server_tool_use") {
+          serverToolInputs.set(event.index, { name: block.name ?? "web_search", json: "" });
+        } else if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
+          const items = block.content as Array<{ title?: string }>;
+          emit?.({
+            type: "tool",
+            name: "search_result",
+            detail: [`${items.length} results`, ...items.slice(0, 2).map((h) => h.title).filter(Boolean)].join(" · "),
+          });
+        }
       } else if (event.type === "content_block_delta") {
         const delta = event.delta as {
           type: string;
@@ -139,7 +166,26 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<AgentResul
           if (opts.streamText) emit?.({ type: "text", text: delta.text });
           else emit?.({ type: "progress", chars: text.length });
         } else if (delta.type === "input_json_delta" && delta.partial_json) {
-          pendingInputs.set(event.index, (pendingInputs.get(event.index) ?? "") + delta.partial_json);
+          if (pendingInputs.has(event.index)) {
+            pendingInputs.set(event.index, (pendingInputs.get(event.index) ?? "") + delta.partial_json);
+          }
+          const serverInput = serverToolInputs.get(event.index);
+          if (serverInput) {
+            serverInput.json += delta.partial_json;
+          }
+        }
+      } else if (event.type === "content_block_stop") {
+        const serverInput = serverToolInputs.get(event.index);
+        if (serverInput) {
+          try {
+            const parsed = JSON.parse(serverInput.json) as { query?: string };
+            if (parsed?.query) {
+              emit?.({ type: "tool", name: "web_search", detail: String(parsed.query) });
+            }
+          } catch {
+            /* ignore partial/non-JSON server tool input */
+          }
+          serverToolInputs.delete(event.index);
         }
       }
     }
@@ -153,6 +199,13 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<AgentResul
       cacheWrite: message.usage.cache_creation_input_tokens ?? 0,
     });
 
+    const serverSearches = message.usage.server_tool_use?.web_search_requests ?? 0;
+    if (serverSearches > 0) {
+      usage.searches += serverSearches;
+      // Anthropic built-in web_search bills $10 per 1,000 searches.
+      usage.costUsd += serverSearches * 0.01;
+    }
+
     if (message.stop_reason === "refusal") {
       throw new Error("The model declined this request.");
     }
@@ -160,6 +213,10 @@ export async function runAgent(env: Env, opts: AgentOptions): Promise<AgentResul
       throw new Error(
         "The response was cut off before it finished. Try a shallower depth, or fewer products.",
       );
+    }
+    if (message.stop_reason === "pause_turn") {
+      messages.push({ role: "assistant", content: message.content });
+      continue;
     }
 
     const toolUses = message.content.filter(

@@ -7,6 +7,7 @@ import { handleImage } from "./routes/image";
 import { errorMessage, json } from "./lib/sse";
 import { RateLimited, enforceLimit, sweepUsage } from "./lib/ratelimit";
 import { isAiGatewayConfigured, providerOptions } from "./lib/keys";
+import { isResearchConfigured } from "./lib/research";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -28,7 +29,8 @@ export default {
             configured: isAiGatewayConfigured(env),
             gatewayId: env.CF_AI_GATEWAY_ID ?? null,
           },
-          researchConfigured: Boolean(env.RESEARCH_URL),
+          researchConfigured: isResearchConfigured(env),
+          searchMode: isResearchConfigured(env) ? "research-service" : "anthropic-web-search",
         });
       }
 

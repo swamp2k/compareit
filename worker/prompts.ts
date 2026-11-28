@@ -4,7 +4,8 @@ const TODAY = () => new Date().toISOString().slice(0, 10);
 
 /* ------------------------------------------------------------------ resolve */
 
-export const RESOLVE_SYSTEM = `You identify exactly which real-world product a person means, so that a comparison never mixes up two similar things.
+export function resolveSystem(): string {
+  return `You identify exactly which real-world product a person means, so that a comparison never mixes up two similar things.
 
 Today's date is ${TODAY()}. The user is in Denmark.
 
@@ -48,7 +49,9 @@ Return at most 6 candidates.
 
 ## Output
 
-Think and search as much as you need, then end your reply with the result and nothing after it:
+**Always** end your reply with a single \`<result>…</result>\` JSON block and nothing after it — never reply in plain prose or ask clarifying questions outside \`<result>\`.
+
+If the user's query is ambiguous (e.g. could refer to multiple models, generations, or trims), **do not ask in prose** — put every plausible matching product into \`candidates\` (with clear \`year\`, \`variant\`, \`keyIdentifiers\`, and \`disambiguation\`) so the user can pick one directly. Only return \`"candidates": []\` when no real product matches, and even then wrap the JSON in \`<result>…</result>\` with a brief explanation in \`notes\`.
 
 <result>
 {
@@ -72,6 +75,7 @@ Think and search as much as you need, then end your reply with the result and no
   "notes": "string or null — set only when you could not identify anything, explaining what is missing"
 }
 </result>`;
+}
 
 export function resolveUserMessage(input: {
   query: string;

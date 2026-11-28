@@ -4,7 +4,7 @@ import { runAgent } from "../lib/agent";
 import { extractJson } from "../lib/extract";
 import { providerFor } from "../providers/registry";
 import { resolveClientConfig } from "../lib/keys";
-import { RESOLVE_SYSTEM, resolveUserMessage } from "../prompts";
+import { resolveSystem, resolveUserMessage } from "../prompts";
 import { fetchPage, pageImage } from "../lib/research";
 import { looksLikeUrl, normalizeUrl } from "../lib/scrape";
 import { sseResponse } from "../lib/sse";
@@ -56,7 +56,7 @@ export function handleResolve(request: Request, env: Env): Response {
       provider,
       model: provider.models.resolve,
       clientConfig,
-      system: RESOLVE_SYSTEM,
+      system: resolveSystem(),
       userMessage: resolveUserMessage({ query, fromUrl, pageTitle, pageText, pageUrl }),
       maxTokens: 16000,
       effort: "medium",
@@ -65,7 +65,18 @@ export function handleResolve(request: Request, env: Env): Response {
       metadata: { app: "compareit", route: "resolve", provider: provider.id },
     });
 
-    const raw = extractJson<RawResolve>(text);
+    let raw: RawResolve;
+    try {
+      raw = extractJson<RawResolve>(text);
+    } catch {
+      const fallback = text.replace(/<\/?result>/gi, "").trim();
+      raw = {
+        candidates: [],
+        notes: fallback
+          ? truncate(fallback, 500)
+          : "Couldn't identify a matching product. Try adding a brand or model number.",
+      };
+    }
     const candidates = (raw.candidates ?? []).map((c, i) => normalize(c, i, ogImage));
 
     emit({ type: "status", message: "Fetching product photos…" });

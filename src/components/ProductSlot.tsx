@@ -81,12 +81,16 @@ export function ProductSlot({
       {slot.status === "resolving" && <ActivityLog items={slot.activity} compact />}
 
       {slot.status === "error" && (
-        <p className="slot__error">
-          {slot.error}
-          <button className="btn btn--link" onClick={onSubmit}>
-            Try again
-          </button>
-        </p>
+        <div className="slot__error">
+          <p className="slot__error-text">{slot.error}</p>
+          <p className="slot__hint">
+            Edit the product name above and press Enter, or{" "}
+            <button className="btn btn--link" onClick={onSubmit} type="button">
+              try again
+            </button>
+            .
+          </p>
+        </div>
       )}
 
       {slot.status === "choosing" && slot.result && (

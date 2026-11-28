@@ -1,4 +1,9 @@
 import type { Env } from "../env";
+import { scrape } from "./scrape";
+
+export function isResearchConfigured(env: Env): boolean {
+  return Boolean(env.RESEARCH_URL?.trim());
+}
 
 export interface SearchHit {
   title: string;
@@ -89,6 +94,15 @@ export async function fetchPage(
   url: string,
   maxChars = 12_000,
 ): Promise<PageContent> {
+  if (!isResearchConfigured(env)) {
+    const page = await scrape(url);
+    return {
+      url: page.url,
+      title: page.title,
+      ogImage: page.ogImage,
+      content: page.text.slice(0, maxChars),
+    };
+  }
   const data = await call<PageContent>(env, "/fetch", { url, maxChars }, 60_000);
   return {
     url: data.url ?? url,
